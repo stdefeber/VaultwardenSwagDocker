@@ -1,0 +1,61 @@
+---
+services:
+
+  # ──────────────────────────────────────────────
+  # SWAG – SSL certificaat + reverse proxy
+  # ──────────────────────────────────────────────
+  swag:
+    image: lscr.io/linuxserver/swag:latest
+    container_name: swag
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Amsterdam
+      # ── DuckDNS instellingen ──────────────────
+      - URL=fdfw.duckdns.org        # ← aanpassen
+      - SUBDOMAINS=wildcard                  # wildcard cert voor *.JOUWSUBDOMEIN.duckdns.org
+      - VALIDATION=duckdns
+      - DUCKDNSTOKEN=3330ca81-22ff-4254-9295-1b3734051dbb      # ← aanpassen
+      # ── Optioneel ────────────────────────────
+      - CERTPROVIDER=letsencrypt             # of 'zerossl'
+      - EMAIL=familie.de.feber@gmail.com         # ← aanpassen (voor Let's Encrypt meldingen)
+      - ONLY_SUBDOMAINS=false
+    volumes:
+      - ./swag/config:/config
+    ports:
+      - 443:443
+      # Poort 80 staat NIET open — HTTPS only
+    networks:
+      - proxy
+
+  # ──────────────────────────────────────────────
+  # Vaultwarden – Bitwarden-compatibele server
+  # ──────────────────────────────────────────────
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Amsterdam
+      # Stel dit in op jouw volledige externe URL
+      - DOMAIN=https://vault.fdfw.duckdns.org  # ← aanpassen
+      # Schakel registratie uit na aanmaken accounts (aanbevolen)
+      - SIGNUPS_ALLOWED=true
+      # Admin paneel — verander dit token! Genereer met: openssl rand -base64 48
+      - ADMIN_TOKEN=U/WqqKoD0S6WcZaLVZ+H1tvTsDliefc5Jt++LftysXU9WK7Dfv2xh5ZUTjfUmgy9 # ← aanpassen
+      # Websocket (live sync) inschakelen
+      - WEBSOCKET_ENABLED=true
+      # Logging
+      - LOG_LEVEL=warn
+    volumes:
+      - ./vaultwarden/data:/data
+    networks:
+      - proxy
+    # Geen poorten naar buiten — verkeer loopt via SWAG
+
+networks:
+  proxy:
+    driver: bridge
